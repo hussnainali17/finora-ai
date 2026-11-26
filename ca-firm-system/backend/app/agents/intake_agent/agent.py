@@ -82,15 +82,18 @@ class AccountingIntakePreparationAgent:
         period_start = period.start_date.isoformat() if period and period.start_date else None
         period_end = period.end_date.isoformat() if period and period.end_date else None
 
-        # 1. Fetch all centrally extracted tables from current runs in this period
+        # 1. Fetch centrally extracted tables from current runs of LIVE (non-deleted) documents
         tbl_stmt = (
             select(ExtractedTable)
             .join(ExtractionRun, ExtractedTable.run_id == ExtractionRun.id)
+            .join(Document, ExtractedTable.document_id == Document.id)
             .where(
                 ExtractedTable.firm_id == firm_id,
                 ExtractedTable.client_id == client_id,
                 ExtractedTable.period_id == period_id,
                 ExtractionRun.is_current.is_(True),
+                Document.deleted_at.is_(None),
+                Document.status == "processed",
             )
             .order_by(ExtractedTable.ordinal)
         )

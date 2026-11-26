@@ -136,17 +136,20 @@ async def get_intake_dashboard(
         )
     ).all()
 
-    # Count extracted rows if preparation hasn't run yet
+    # Count extracted rows from LIVE (non-deleted) documents if preparation hasn't run yet
     extracted_rows_count = (
         await session.scalar(
             select(func.count(ExtractedRow.id))
             .join(ExtractedTable, ExtractedRow.table_id == ExtractedTable.id)
             .join(ExtractionRun, ExtractedTable.run_id == ExtractionRun.id)
+            .join(Document, ExtractedTable.document_id == Document.id)
             .where(
                 ExtractedTable.firm_id == principal.firm_id,
                 ExtractedTable.client_id == client_id,
                 ExtractedTable.period_id == period_id,
                 ExtractionRun.is_current.is_(True),
+                Document.deleted_at.is_(None),
+                Document.status == "processed",
             )
         )
         or 0
