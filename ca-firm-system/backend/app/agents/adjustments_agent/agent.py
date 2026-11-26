@@ -27,7 +27,7 @@ from app.accounting.adjustments import (
     calculate_prepayment_amortization,
 )
 from app.accounting.depreciation import calculate_asset_depreciation
-from app.models import ExtractedColumn, ExtractedRow, ExtractedTable
+from app.models import Document, ExtractedColumn, ExtractedRow, ExtractedTable, ExtractionRun
 from app.models.accounting_review import ReconciliationSchedule, ReviewFinding
 from app.models.adjustments import PeriodAdjustment
 
@@ -54,12 +54,18 @@ class AdjustmentsAgent:
             extra={"client_id": str(client_id), "period_id": str(period_id)},
         )
 
-        # 1. Fetch tables for period
+        # 1. Fetch tables from current runs of LIVE (non-deleted) documents
         tables_res = await session.execute(
-            select(ExtractedTable).where(
+            select(ExtractedTable)
+            .join(ExtractionRun, ExtractedTable.run_id == ExtractionRun.id)
+            .join(Document, ExtractedTable.document_id == Document.id)
+            .where(
                 ExtractedTable.firm_id == firm_id,
                 ExtractedTable.client_id == client_id,
                 ExtractedTable.period_id == period_id,
+                ExtractionRun.is_current.is_(True),
+                Document.deleted_at.is_(None),
+                Document.status == "processed",
             )
         )
         tables = list(tables_res.scalars().all())
@@ -211,8 +217,37 @@ class AdjustmentsAgent:
                         )
                     )
 
+        # Deduplicate against existing period adjustments to prevent duplicate proposals
+        existing_adjs_res = await session.execute(
+            select(PeriodAdjustment).where(
+                PeriodAdjustment.firm_id == firm_id,
+                PeriodAdjustment.client_id == client_id,
+                PeriodAdjustment.period_id == period_id,
+            )
+        )
+        existing_keys = {
+            (
+                a.category,
+                a.debit_account_code,
+                a.credit_account_code,
+                str(Decimal(str(a.amount)).quantize(Decimal("0.01"))),
+                a.accounting_rationale,
+            )
+            for a in existing_adjs_res.scalars().all()
+        }
+
         created_adjustments: list[PeriodAdjustment] = []
         for c in candidates:
+            key = (
+                c.category,
+                c.debit_account_code,
+                c.credit_account_code,
+                str(Decimal(str(c.amount)).quantize(Decimal("0.01"))),
+                c.accounting_rationale,
+            )
+            if key in existing_keys:
+                continue
+            existing_keys.add(key)
             adj = PeriodAdjustment(
                 firm_id=firm_id,
                 client_id=client_id,
