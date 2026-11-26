@@ -18,6 +18,7 @@ import {
 import {
   PlayArrow,
   Refresh,
+  RestartAlt,
   SkipNext,
   AutoAwesome,
   CheckCircle,
@@ -172,7 +173,15 @@ export function WorkflowBoardPage(): React.JSX.Element {
             <Button
               variant="contained"
               size="large"
-              startIcon={starting ? <CircularProgress size={16} color="inherit" /> : <PlayArrow />}
+              startIcon={
+                starting ? (
+                  <CircularProgress size={16} color="inherit" />
+                ) : activeWf ? (
+                  <RestartAlt />
+                ) : (
+                  <PlayArrow />
+                )
+              }
               onClick={() => void handleStart()}
               disabled={starting || loading || activeWf?.status === 'running'}
               sx={{
@@ -184,7 +193,11 @@ export function WorkflowBoardPage(): React.JSX.Element {
                 },
               }}
             >
-              {starting ? 'Starting Workflow...' : 'Start Workflow'}
+              {starting
+                ? 'Starting Workflow...'
+                : activeWf
+                  ? 'Restart on New Intake Data'
+                  : 'Start Workflow'}
             </Button>
           )}
         </Stack>
