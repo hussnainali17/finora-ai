@@ -22,6 +22,7 @@ import {
   SkipNext,
   AutoAwesome,
   CheckCircle,
+  DeleteOutline,
   HourglassEmpty,
   Error as ErrorIcon,
   FactCheck,
@@ -32,6 +33,7 @@ import {
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   listWorkflows,
+  resetWorkflows,
   resumeWorkflow,
   startWorkflow,
 } from '../../services/workflowsApi';
@@ -58,6 +60,7 @@ export function WorkflowBoardPage(): React.JSX.Element {
   const [workflows, setWorkflows] = useState<WorkflowRun[]>([]);
   const [loading, setLoading] = useState(false);
   const [starting, setStarting] = useState(false);
+  const [resetting, setResetting] = useState(false);
   const [resuming, setResuming] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -118,6 +121,21 @@ export function WorkflowBoardPage(): React.JSX.Element {
     }
   };
 
+  const handleReset = async () => {
+    if (!clientId || !periodId) return;
+    if (!window.confirm('Reset the Autonomous Accounting Workflow runs for this client period?')) return;
+    setResetting(true);
+    setError(null);
+    try {
+      await resetWorkflows(clientId, periodId);
+      setWorkflows([]);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to reset workflow');
+    } finally {
+      setResetting(false);
+    }
+  };
+
   const activeWf = workflows[0];
   const activeStepIdx = activeWf
     ? STEPS_ORDER.indexOf(activeWf.current_step as WorkflowStep)
@@ -169,6 +187,17 @@ export function WorkflowBoardPage(): React.JSX.Element {
           <Button variant="outlined" startIcon={<Refresh />} onClick={() => void fetchWorkflows()} disabled={loading}>
             Refresh
           </Button>
+          {canExecute && (
+            <Button
+              variant="outlined"
+              color="error"
+              startIcon={resetting ? <CircularProgress size={16} color="inherit" /> : <DeleteOutline />}
+              onClick={() => void handleReset()}
+              disabled={resetting || loading || workflows.length === 0}
+            >
+              Reset Workflow
+            </Button>
+          )}
           {canExecute && (
             <Button
               variant="contained"

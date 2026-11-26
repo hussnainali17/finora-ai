@@ -13,7 +13,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
 from app.api.deps import Principal, SessionDep, requires
 from app.models.taxation import MultiModuleWorkflowRun
@@ -92,6 +92,31 @@ async def list_workflows(
         .order_by(WorkflowRun.created_at.desc())
     )
     return [WorkflowRunOut.model_validate(r) for r in runs.all()]
+
+
+@router.delete(
+    "/reset",
+    summary="Reset (delete) all autonomous accounting workflow runs for a client period",
+)
+async def reset_workflows(
+    client_id: uuid.UUID,
+    period_id: uuid.UUID,
+    session: SessionDep,
+    principal: Principal = Depends(requires("workflow:execute")),
+) -> dict[str, Any]:
+    await get_accessible_client(session, principal, client_id)
+    res = await session.execute(
+        delete(WorkflowRun).where(
+            WorkflowRun.firm_id == principal.firm_id,
+            WorkflowRun.client_id == client_id,
+            WorkflowRun.period_id == period_id,
+        )
+    )
+    await session.commit()
+    return {
+        "deleted_workflows": res.rowcount or 0,
+        "message": f"Reset autonomous accounting workflow: deleted {res.rowcount or 0} run(s).",
+    }
 
 
 # ----------------------------------------------------------------------------- Complete CA Workflow
