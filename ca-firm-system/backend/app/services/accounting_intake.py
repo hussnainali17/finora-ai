@@ -17,7 +17,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
 
@@ -758,3 +758,56 @@ async def handoff_to_agent_2(
         status=review_run.status,
         message=f"Submitted {len(records)} approved records to Accounting Agent 2 (ReviewRun {review_run.id}).",
     )
+
+
+async def reset_intake_preparation(
+    session: AsyncSession,
+    principal: Principal,
+    *,
+    client_id: uuid.UUID,
+    period_id: uuid.UUID,
+) -> dict[str, Any]:
+    """Deletes all Agent 1 intake & preparation records for the given client and period.
+
+    Does NOT touch Central Document Intelligence files/extractions or other clients' data.
+    """
+    require_permission(principal, "review:manage")
+    await get_accessible_client(session, principal, client_id)
+
+    prep_del = await session.execute(
+        delete(AccountingPreparationRecord).where(
+            AccountingPreparationRecord.firm_id == principal.firm_id,
+            AccountingPreparationRecord.client_id == client_id,
+            AccountingPreparationRecord.period_id == period_id,
+        )
+    )
+    intake_del = await session.execute(
+        delete(AccountingIntakeRecord).where(
+            AccountingIntakeRecord.firm_id == principal.firm_id,
+            AccountingIntakeRecord.client_id == client_id,
+            AccountingIntakeRecord.period_id == period_id,
+        )
+    )
+
+    deleted_prep = prep_del.rowcount or 0
+    deleted_intake = intake_del.rowcount or 0
+
+    record_audit(
+        session,
+        action="accounting.intake_reset",
+        actor=principal,
+        target_type="accounting_intake_record",
+        client_id=client_id,
+        metadata={
+            "period_id": str(period_id),
+            "deleted_preparation_records": deleted_prep,
+            "deleted_intake_batches": deleted_intake,
+        },
+    )
+    await session.commit()
+
+    return {
+        "deleted_preparation_records": deleted_prep,
+        "deleted_intake_batches": deleted_intake,
+        "message": f"Reset Agent 1 work: deleted {deleted_prep} preparation record(s) and {deleted_intake} intake batch(es) for this client period.",
+    }

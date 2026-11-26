@@ -39,6 +39,7 @@ import {
   AutoAwesome as PrepareIcon,
   CheckCircle as ApproveIcon,
   Close as CloseIcon,
+  DeleteOutline as ResetIcon,
   FactCheck as FactCheckIcon,
   History as HistoryIcon,
   PlayArrow as HandoffIcon,
@@ -56,6 +57,7 @@ import {
   handoffToAgent2,
   listClientChartOfAccounts,
   listPreparationRecords,
+  resetIntakePreparation,
   resolveException,
   triggerIntakePreparation,
 } from '../../services/accountingIntakeApi';
@@ -92,7 +94,7 @@ export const AccountingIntakePage: React.FC = () => {
     periodId: string;
   }>();
   const navigate = useNavigate();
-  const { activeClient, activePeriod } = useWorkspace();
+  const { activeClient, activePeriod, syncFromParams } = useWorkspace();
 
   const clientId = paramClientId || activeClient?.id || '';
   const periodId = paramPeriodId || activePeriod?.id || '';
@@ -103,6 +105,8 @@ export const AccountingIntakePage: React.FC = () => {
   const [coaList, setCoaList] = useState<ChartOfAccountItem[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
   const [runningPrep, setRunningPrep] = useState<boolean>(false);
+  const [resetting, setResetting] = useState<boolean>(false);
+  const [resetConfirmOpen, setResetConfirmOpen] = useState<boolean>(false);
   const [submittingHandoff, setSubmittingHandoff] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -150,6 +154,15 @@ export const AccountingIntakePage: React.FC = () => {
   }, [clientId, periodId]);
 
   useEffect(() => {
+    if (paramClientId) {
+      void syncFromParams(paramClientId, paramPeriodId);
+    }
+  }, [paramClientId, paramPeriodId, syncFromParams]);
+
+  useEffect(() => {
+    setRecords([]);
+    setDashboard(null);
+    setSelectedIds([]);
     void loadAll();
   }, [loadAll]);
 
@@ -168,6 +181,24 @@ export const AccountingIntakePage: React.FC = () => {
       setError(err instanceof Error ? err.message : 'Failed to run Agent 1 intake & preparation.');
     } finally {
       setRunningPrep(false);
+    }
+  };
+
+  const handleResetPreparation = async () => {
+    if (!clientId || !periodId) return;
+    setResetting(true);
+    setError(null);
+    setSuccessMsg(null);
+    try {
+      const res = await resetIntakePreparation(clientId, periodId);
+      setResetConfirmOpen(false);
+      setSelectedIds([]);
+      setSuccessMsg(res.message);
+      await loadAll();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to reset Agent 1 work.');
+    } finally {
+      setResetting(false);
     }
   };
 
@@ -333,6 +364,14 @@ export const AccountingIntakePage: React.FC = () => {
               Accounting Intake &amp; Preparation Workspace
             </Typography>
             <Chip label="Accounting Agent 1" color="primary" size="small" />
+            {activeClient && (
+              <Chip
+                label={`${activeClient.name}${activePeriod ? ` • ${activePeriod.label}` : ''}`}
+                color="info"
+                variant="outlined"
+                size="small"
+              />
+            )}
           </Stack>
           <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
             Consumes centrally extracted documents from Central Document Intelligence • Normalizes, categorizes, maps to existing Chart of Accounts, and prepares CA-approved inputs for Agent 2 (Reconciliation).
@@ -347,6 +386,15 @@ export const AccountingIntakePage: React.FC = () => {
             disabled={loading}
           >
             Refresh
+          </Button>
+          <Button
+            variant="outlined"
+            color="error"
+            startIcon={<ResetIcon />}
+            onClick={() => setResetConfirmOpen(true)}
+            disabled={resetting || records.length === 0}
+          >
+            Reset Agent 1 Work
           </Button>
           <Button
             variant="contained"
@@ -1077,6 +1125,31 @@ export const AccountingIntakePage: React.FC = () => {
           <Button onClick={() => setResolveOpen(false)}>Cancel</Button>
           <Button variant="contained" onClick={() => void handleSaveResolution()}>
             Save &amp; Mark Ready for Approval
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Reset Agent 1 Work Confirmation Dialog */}
+      <Dialog open={resetConfirmOpen} onClose={() => setResetConfirmOpen(false)} maxWidth="xs" fullWidth>
+        <DialogTitle>Reset Agent 1 Work?</DialogTitle>
+        <DialogContent>
+          <Typography variant="body2" color="text.secondary">
+            This will delete all Agent 1 intake &amp; preparation records for{' '}
+            <strong>{activeClient?.name || 'this client'}</strong>
+            {activePeriod ? ` (${activePeriod.label})` : ''}. Original uploaded files and Central Document Intelligence extractions will not be deleted.
+          </Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setResetConfirmOpen(false)} disabled={resetting}>
+            Cancel
+          </Button>
+          <Button
+            variant="contained"
+            color="error"
+            onClick={() => void handleResetPreparation()}
+            disabled={resetting}
+          >
+            {resetting ? 'Resetting...' : 'Delete Agent 1 Work'}
           </Button>
         </DialogActions>
       </Dialog>

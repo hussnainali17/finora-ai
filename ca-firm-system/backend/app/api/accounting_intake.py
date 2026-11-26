@@ -234,3 +234,18 @@ async def handoff_to_agent_2(
     return await svc.handoff_to_agent_2(
         session, principal, client_id=client_id, period_id=period_id, body=body
     )
+
+
+@router.delete(
+    "/reset",
+    summary="Reset (delete) all Agent 1 intake & preparation work for this client period",
+)
+async def reset_preparation(
+    client_id: uuid.UUID,
+    period_id: uuid.UUID,
+    session: SessionDep,
+    principal: Principal = Depends(requires("review:manage")),
+) -> dict[str, Any]:
+    return await svc.reset_intake_preparation(
+        session, principal, client_id=client_id, period_id=period_id
+    )

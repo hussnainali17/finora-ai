@@ -156,3 +156,14 @@ export async function handoffToAgent2(
     payload,
   );
 }
+
+export async function resetIntakePreparation(
+  clientId: string,
+  periodId: string,
+): Promise<{
+  deleted_preparation_records: number;
+  deleted_intake_batches: number;
+  message: string;
+}> {
+  return http.delete(`${intakeBase(clientId, periodId)}/reset`);
+}

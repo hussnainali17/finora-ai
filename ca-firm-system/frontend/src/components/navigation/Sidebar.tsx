@@ -199,9 +199,15 @@ export const Sidebar: React.FC = () => {
               <MenuItem
                 key={c.id}
                 selected={c.id === activeClient?.id}
-                onClick={() => {
-                  void setActiveClientById(c.id);
+                onClick={async () => {
                   setClientAnchor(null);
+                  await setActiveClientById(c.id);
+                  const savedPeriodId = localStorage.getItem('finora_active_period_id');
+                  const match = location.pathname.match(/^\/clients\/[^/]+\/periods\/[^/]+(\/.*)?$/);
+                  if (match && savedPeriodId) {
+                    const suffix = match[1] || '';
+                    navigate(`/clients/${c.id}/periods/${savedPeriodId}${suffix}`);
+                  }
                 }}
                 sx={{
                   '&.Mui-selected': { bgcolor: 'rgba(99, 102, 241, 0.25)' },
@@ -229,6 +235,11 @@ export const Sidebar: React.FC = () => {
                     onClick={() => {
                       setActivePeriodById(p.id);
                       setClientAnchor(null);
+                      const match = location.pathname.match(/^\/clients\/([^/]+)\/periods\/[^/]+(\/.*)?$/);
+                      if (match) {
+                        const suffix = match[2] || '';
+                        navigate(`/clients/${match[1]}/periods/${p.id}${suffix}`);
+                      }
                     }}
                     sx={{
                       '&.Mui-selected': { bgcolor: 'rgba(56, 189, 248, 0.2)' },
