@@ -23,6 +23,7 @@ import { AppLayout } from '../components/layout/AppLayout';
 
 // Modular Architecture: Accounting, Taxation & Orchestration
 import { AccountingDashboardPage } from '../features/accounting/AccountingDashboardPage';
+import { AccountingIntakePage } from '../features/accounting/AccountingIntakePage';
 import { TaxationDashboardPage } from '../features/taxation/TaxationDashboardPage';
 import { TaxIntakePage } from '../features/taxation/TaxIntakePage';
 import { TaxReconciliationPage } from '../features/taxation/TaxReconciliationPage';
@@ -58,7 +59,10 @@ function Shell() {
 
           {/* Module 1: Accounting */}
           <Route path="/clients/:clientId/periods/:periodId/accounting" element={<AccountingDashboardPage />} />
-          <Route path="/clients/:clientId/periods/:periodId/accounting/intake" element={<DocumentsPage />} />
+          <Route
+            path="/clients/:clientId/periods/:periodId/accounting/intake"
+            element={can('review:read') ? <AccountingIntakePage /> : <Navigate to="/" replace />}
+          />
           <Route
             path="/clients/:clientId/periods/:periodId/accounting/review"
             element={can('review:read') ? <AccountingReviewPage /> : <Navigate to="/" replace />}
