@@ -188,3 +188,18 @@ async def get_schedule(
         session, principal, review_run_id, schedule_id
     )
     return ReconciliationScheduleOut.model_validate(schedule)
+
+
+@router.delete(
+    "/reset",
+    summary="Reset (delete) all Agent 2 review runs, findings, and schedules for this client/period",
+)
+async def reset_reviews(
+    client_id: uuid.UUID,
+    period_id: uuid.UUID,
+    session: SessionDep,
+    principal: Principal = Depends(requires("review:manage")),
+) -> dict:
+    return await review_svc.reset_reviews(
+        session, principal, client_id=client_id, period_id=period_id
+    )

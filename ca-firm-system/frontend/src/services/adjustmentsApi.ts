@@ -57,3 +57,10 @@ export async function decideAdjustment(
     body,
   );
 }
+
+export async function resetAdjustments(
+  clientId: string,
+  periodId: string,
+): Promise<{ deleted_adjustments: number; message: string }> {
+  return http.delete(`${base(clientId, periodId)}/reset`);
+}

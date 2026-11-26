@@ -12,9 +12,12 @@ from __future__ import annotations
 import uuid
 
 from fastapi import APIRouter, Depends, Query
+from sqlalchemy import delete
 
 from app.agents.adjustments_agent.agent import AdjustmentsAgent
 from app.api.deps import Principal, SessionDep, requires
+from app.models.adjustments import PeriodAdjustment
+from app.services.authz import get_accessible_client
 from app.schemas.adjustments import (
     AdjustmentCreateIn,
     AdjustmentDecisionIn,
@@ -81,6 +84,31 @@ async def generate_adjustments(
         firm_id=principal.firm_id,
     )
     return [PeriodAdjustmentOut.model_validate(g) for g in generated]
+
+
+@router.delete(
+    "/reset",
+    summary="Reset (delete) all Agent 3 period adjustments for this client/period",
+)
+async def reset_adjustments(
+    client_id: uuid.UUID,
+    period_id: uuid.UUID,
+    session: SessionDep,
+    principal: Principal = Depends(requires("adjustment:propose")),
+) -> dict:
+    await get_accessible_client(session, principal, client_id)
+    res = await session.execute(
+        delete(PeriodAdjustment).where(
+            PeriodAdjustment.firm_id == principal.firm_id,
+            PeriodAdjustment.client_id == client_id,
+            PeriodAdjustment.period_id == period_id,
+        )
+    )
+    await session.commit()
+    return {
+        "deleted_adjustments": res.rowcount or 0,
+        "message": f"Reset Agent 3 work: deleted {res.rowcount or 0} adjustment(s).",
+    }
 
 
 @router.post(

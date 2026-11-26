@@ -83,3 +83,10 @@ export async function downloadReportExcel(
   }
 }
 
+export async function resetReports(
+  clientId: string,
+  periodId: string,
+): Promise<{ deleted_reports: number; message: string }> {
+  return http.delete(`${base(clientId, periodId)}/reset`);
+}
+

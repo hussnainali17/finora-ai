@@ -10,9 +10,9 @@ import {
   Grid,
   Typography,
 } from '@mui/material';
-import { PlayArrow, Refresh } from '@mui/icons-material';
+import { DeleteOutline, PlayArrow, Refresh } from '@mui/icons-material';
 import { useNavigate, useParams } from 'react-router-dom';
-import { triggerReview, listReviewRuns } from '../../services/accountingReviewApi';
+import { triggerReview, listReviewRuns, resetReviews } from '../../services/accountingReviewApi';
 import type { ReviewRun, ModuleSummary } from '../../types/accounting_review';
 import { MODULE_LABELS } from '../../types/accounting_review';
 import { useAuth } from '../auth/AuthContext';
@@ -32,6 +32,7 @@ export function AccountingReviewPage(): React.JSX.Element {
   const [runs, setRuns] = useState<ReviewRun[]>([]);
   const [loading, setLoading] = useState(false);
   const [triggering, setTriggering] = useState(false);
+  const [resetting, setResetting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const canManage = principal?.permissions?.includes('review:manage') ?? false;
@@ -77,6 +78,21 @@ export function AccountingReviewPage(): React.JSX.Element {
     }
   };
 
+  const handleReset = async () => {
+    if (!clientId || !periodId) return;
+    if (!window.confirm('Delete all Agent 2 review runs, findings, and schedules for this client period?')) return;
+    setResetting(true);
+    setError(null);
+    try {
+      await resetReviews(clientId, periodId);
+      setRuns([]);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to reset review work');
+    } finally {
+      setResetting(false);
+    }
+  };
+
   if (!canRead) {
     return (
       <Alert severity="error">
@@ -100,14 +116,25 @@ export function AccountingReviewPage(): React.JSX.Element {
           Refresh
         </Button>
         {canManage && (
-          <Button
-            variant="contained"
-            startIcon={triggering ? <CircularProgress size={16} /> : <PlayArrow />}
-            onClick={() => void handleTrigger()}
-            disabled={triggering || loading}
-          >
-            Trigger Review
-          </Button>
+          <>
+            <Button
+              variant="outlined"
+              color="error"
+              startIcon={resetting ? <CircularProgress size={16} /> : <DeleteOutline />}
+              onClick={() => void handleReset()}
+              disabled={resetting || loading || runs.length === 0}
+            >
+              Reset Agent 2 Work
+            </Button>
+            <Button
+              variant="contained"
+              startIcon={triggering ? <CircularProgress size={16} /> : <PlayArrow />}
+              onClick={() => void handleTrigger()}
+              disabled={triggering || loading}
+            >
+              Trigger Review
+            </Button>
+          </>
         )}
       </Box>
 
