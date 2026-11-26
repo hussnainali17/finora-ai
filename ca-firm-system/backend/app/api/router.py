@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 
 from app.api import (
+    accounting_intake,
     accounting_review,
     adjustments,
     audit,
@@ -28,6 +29,7 @@ api_router.include_router(documents.router)
 api_router.include_router(extraction.router)
 api_router.include_router(llm.router)
 api_router.include_router(audit.router)
+api_router.include_router(accounting_intake.router)
 api_router.include_router(accounting_review.router)
 api_router.include_router(adjustments.router)
 api_router.include_router(reporting.router)

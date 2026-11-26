@@ -166,17 +166,31 @@ async def test_execute_intake_preparation_mocked(firm_id, client_id, period_id):
     # Setup mock scalars returns:
     # 1st call: tables list
     # 2nd call: existing mappings list
-    # 3rd call: rows list
+    # 3rd call: documents list
+    # 4th call: rows list
+    # 5th call: existing preparation records list
     tables_result = MagicMock()
     tables_result.all.return_value = [tbl]
 
     mappings_result = MagicMock()
     mappings_result.all.return_value = []
 
+    docs_result = MagicMock()
+    docs_result.all.return_value = []
+
     rows_result = MagicMock()
     rows_result.all.return_value = [row1, row2]
 
-    mock_session.scalars.side_effect = [tables_result, mappings_result, rows_result]
+    existing_prep_result = MagicMock()
+    existing_prep_result.all.return_value = []
+
+    mock_session.scalars.side_effect = [
+        tables_result,
+        mappings_result,
+        docs_result,
+        rows_result,
+        existing_prep_result,
+    ]
 
     result = await agent.execute_intake_preparation(
         mock_session,
