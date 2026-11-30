@@ -29,12 +29,13 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import { CheckCircle, Download, Error as ErrorIcon, Refresh, TaskAlt } from '@mui/icons-material';
+import { CheckCircle, DeleteOutline, Download, Error as ErrorIcon, Refresh, TaskAlt } from '@mui/icons-material';
 import { useParams } from 'react-router-dom';
 import {
   downloadReportExcel,
   generateReports,
   listReports,
+  resetReports,
   signOffReport,
 } from '../../services/reportingApi';
 import type { FinancialReport } from '../../types/reporting';
@@ -49,6 +50,7 @@ export function ReportingPage(): React.JSX.Element {
   const [tabIndex, setTabIndex] = useState(0);
   const [loading, setLoading] = useState(false);
   const [generating, setGenerating] = useState(false);
+  const [resetting, setResetting] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -96,6 +98,22 @@ export function ReportingPage(): React.JSX.Element {
       setError(err instanceof Error ? err.message : 'Report generation failed');
     } finally {
       setGenerating(false);
+    }
+  };
+
+  const handleReset = async () => {
+    if (!clientId || !periodId) return;
+    if (!window.confirm('Delete all Agent 4 financial reports for this client period?')) return;
+    setResetting(true);
+    setError(null);
+    try {
+      await resetReports(clientId, periodId);
+      setReports([]);
+      setSelectedReport(null);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to reset financial reports');
+    } finally {
+      setResetting(false);
     }
   };
 
@@ -174,6 +192,17 @@ export function ReportingPage(): React.JSX.Element {
           <Button variant="outlined" startIcon={<Refresh />} onClick={() => void fetchReports()} disabled={loading}>
             Refresh
           </Button>
+          {canGenerate && (
+            <Button
+              variant="outlined"
+              color="error"
+              startIcon={resetting ? <CircularProgress size={16} /> : <DeleteOutline />}
+              onClick={() => void handleReset()}
+              disabled={resetting || loading || reports.length === 0}
+            >
+              Reset Agent 4 Work
+            </Button>
+          )}
           {selectedReport && (
             <Button
               variant="outlined"

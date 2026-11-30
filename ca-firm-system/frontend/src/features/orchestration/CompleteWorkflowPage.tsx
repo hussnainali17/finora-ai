@@ -24,6 +24,7 @@ import {
 import {
   Hub as WorkflowIcon,
   PlayArrow as PlayIcon,
+  RestartAlt as RestartIcon,
   CheckCircle as CheckIcon,
   PauseCircle as PauseIcon,
   VerifiedUser as GateIcon,
@@ -149,11 +150,11 @@ export const CompleteWorkflowPage: React.FC = () => {
           <Button
             variant="contained"
             color="primary"
-            startIcon={<PlayIcon />}
+            startIcon={activeRun ? <RestartIcon /> : <PlayIcon />}
             onClick={handleStartCompleteWorkflow}
             disabled={actionLoading}
           >
-            Start Complete CA Workflow
+            {activeRun ? 'Restart Complete CA Workflow' : 'Start Complete CA Workflow'}
           </Button>
 
           {isPaused && (

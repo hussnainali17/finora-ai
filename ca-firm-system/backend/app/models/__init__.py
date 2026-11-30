@@ -3,7 +3,7 @@
 There is intentionally no ledger, journal or bookkeeping model anywhere in this product.
 """
 
-from app.models.accounting_intake import AccountingIntakeRecord
+from app.models.accounting_intake import AccountingIntakeRecord, AccountingPreparationRecord
 from app.models.accounting_review import (
     ReconciliationSchedule,
     ReviewFinding,
@@ -57,6 +57,7 @@ from app.models.workflows import WorkflowRun
 
 __all__ = [
     "AccountingIntakeRecord",
+    "AccountingPreparationRecord",
     "AccountMapping",
     "AccountingPeriod",
     "ApprovedModuleOutput",

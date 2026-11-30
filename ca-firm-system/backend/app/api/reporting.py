@@ -13,8 +13,11 @@ import io
 import uuid
 
 from fastapi import APIRouter, Depends, Query, Response
+from sqlalchemy import delete
 
 from app.api.deps import Principal, SessionDep, requires
+from app.models.reporting import FinancialReport
+from app.services.authz import get_accessible_client
 from app.schemas.reporting import (
     FinancialReportListOut,
     FinancialReportOut,
@@ -49,6 +52,31 @@ async def generate_reports(
         period_id=period_id,
         currency=body.currency,
     )
+
+
+@router.delete(
+    "/reset",
+    summary="Reset (delete) all Agent 4 financial reports for this client/period",
+)
+async def reset_reports(
+    client_id: uuid.UUID,
+    period_id: uuid.UUID,
+    session: SessionDep,
+    principal: Principal = Depends(requires("report:generate")),
+) -> dict:
+    await get_accessible_client(session, principal, client_id)
+    res = await session.execute(
+        delete(FinancialReport).where(
+            FinancialReport.firm_id == principal.firm_id,
+            FinancialReport.client_id == client_id,
+            FinancialReport.period_id == period_id,
+        )
+    )
+    await session.commit()
+    return {
+        "deleted_reports": res.rowcount or 0,
+        "message": f"Reset Agent 4 work: deleted {res.rowcount or 0} financial report(s).",
+    }
 
 
 @router.get(

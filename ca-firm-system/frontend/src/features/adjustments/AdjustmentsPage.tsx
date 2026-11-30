@@ -19,12 +19,13 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import { AutoFixHigh, Refresh } from '@mui/icons-material';
+import { AutoFixHigh, DeleteOutline, Refresh } from '@mui/icons-material';
 import { useParams } from 'react-router-dom';
 import {
   decideAdjustment,
   generateAdjustments,
   listAdjustments,
+  resetAdjustments,
 } from '../../services/adjustmentsApi';
 import type { PeriodAdjustment } from '../../types/adjustments';
 import { CATEGORY_LABELS, STATUS_COLORS } from '../../types/adjustments';
@@ -37,6 +38,7 @@ export function AdjustmentsPage(): React.JSX.Element {
   const [adjustments, setAdjustments] = useState<PeriodAdjustment[]>([]);
   const [loading, setLoading] = useState(false);
   const [generating, setGenerating] = useState(false);
+  const [resetting, setResetting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const [decisionDialog, setDecisionDialog] = useState<{
@@ -83,6 +85,21 @@ export function AdjustmentsPage(): React.JSX.Element {
     }
   };
 
+  const handleReset = async () => {
+    if (!clientId || !periodId) return;
+    if (!window.confirm('Delete all Agent 3 period-end adjustments for this client period?')) return;
+    setResetting(true);
+    setError(null);
+    try {
+      await resetAdjustments(clientId, periodId);
+      setAdjustments([]);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to reset adjustments');
+    } finally {
+      setResetting(false);
+    }
+  };
+
   const handleDecision = async () => {
     if (!clientId || !periodId || !decisionDialog.adj) return;
     setDeciding(true);
@@ -123,14 +140,25 @@ export function AdjustmentsPage(): React.JSX.Element {
             Refresh
           </Button>
           {canPropose && (
-            <Button
-              variant="contained"
-              startIcon={generating ? <CircularProgress size={16} /> : <AutoFixHigh />}
-              onClick={() => void handleGenerate()}
-              disabled={generating || loading}
-            >
-              Generate Adjustments
-            </Button>
+            <>
+              <Button
+                variant="outlined"
+                color="error"
+                startIcon={resetting ? <CircularProgress size={16} /> : <DeleteOutline />}
+                onClick={() => void handleReset()}
+                disabled={resetting || loading || adjustments.length === 0}
+              >
+                Reset Agent 3 Work
+              </Button>
+              <Button
+                variant="contained"
+                startIcon={generating ? <CircularProgress size={16} /> : <AutoFixHigh />}
+                onClick={() => void handleGenerate()}
+                disabled={generating || loading}
+              >
+                Generate Adjustments
+              </Button>
+            </>
           )}
         </Stack>
       </Stack>

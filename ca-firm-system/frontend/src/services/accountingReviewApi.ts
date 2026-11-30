@@ -109,3 +109,11 @@ export async function getSchedule(
     `${reviewBase(clientId, periodId)}/${runId}/schedules/${scheduleId}`,
   );
 }
+
+/** Reset (delete) all Agent 2 review runs, findings, and schedules for a client/period. */
+export async function resetReviews(
+  clientId: string,
+  periodId: string,
+): Promise<{ deleted_runs: number; message: string }> {
+  return http.delete(`${reviewBase(clientId, periodId)}/reset`);
+}

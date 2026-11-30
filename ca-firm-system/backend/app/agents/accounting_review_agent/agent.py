@@ -33,7 +33,7 @@ from app.accounting.reconciliation import (
     check_sales_receivables,
 )
 from app.accounting.reconciliation._types import FindingData, ScheduleData
-from app.models import ExtractedColumn, ExtractedRow, ExtractedTable
+from app.models import Document, ExtractedColumn, ExtractedRow, ExtractedTable, ExtractionRun
 from app.models.accounting_review import ReconciliationSchedule, ReviewFinding, ReviewRun
 
 logger = logging.getLogger("app.agents.accounting_review")
@@ -95,12 +95,18 @@ class AccountingReviewAgent:
             },
         )
 
-        # Load all extracted tables for this client/period
+        # Load all extracted tables from current runs of LIVE (non-deleted) documents
         tables_result = await session.execute(
-            select(ExtractedTable).where(
+            select(ExtractedTable)
+            .join(ExtractionRun, ExtractedTable.run_id == ExtractionRun.id)
+            .join(Document, ExtractedTable.document_id == Document.id)
+            .where(
                 ExtractedTable.firm_id == firm_id,
                 ExtractedTable.client_id == client_id,
                 ExtractedTable.period_id == period_id,
+                ExtractionRun.is_current.is_(True),
+                Document.deleted_at.is_(None),
+                Document.status == "processed",
             )
         )
         tables = list(tables_result.scalars().all())

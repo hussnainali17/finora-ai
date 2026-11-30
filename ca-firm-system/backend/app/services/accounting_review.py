@@ -14,7 +14,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import ConflictError, NotFoundError, PermissionDeniedError
@@ -246,6 +246,47 @@ async def get_schedule(
     if schedule is None:
         raise NotFoundError("Schedule not found")
     return schedule
+
+
+async def reset_reviews(
+    session: AsyncSession,
+    principal: Principal,
+    *,
+    client_id: uuid.UUID,
+    period_id: uuid.UUID,
+) -> dict[str, int | str]:
+    """Delete all Agent 2 review runs, findings, and schedules for a client/period."""
+    require_permission(principal, "review:manage")
+    await get_accessible_client(session, principal, client_id)
+
+    f_del = await session.execute(
+        delete(ReviewFinding).where(
+            ReviewFinding.firm_id == principal.firm_id,
+            ReviewFinding.client_id == client_id,
+            ReviewFinding.period_id == period_id,
+        )
+    )
+    s_del = await session.execute(
+        delete(ReconciliationSchedule).where(
+            ReconciliationSchedule.firm_id == principal.firm_id,
+            ReconciliationSchedule.client_id == client_id,
+            ReconciliationSchedule.period_id == period_id,
+        )
+    )
+    r_del = await session.execute(
+        delete(ReviewRun).where(
+            ReviewRun.firm_id == principal.firm_id,
+            ReviewRun.client_id == client_id,
+            ReviewRun.period_id == period_id,
+        )
+    )
+    await session.commit()
+    return {
+        "deleted_runs": r_del.rowcount or 0,
+        "deleted_findings": f_del.rowcount or 0,
+        "deleted_schedules": s_del.rowcount or 0,
+        "message": f"Reset Agent 2 work: deleted {r_del.rowcount or 0} review run(s).",
+    }
 
 
 # ---------------------------------------------------------------------------

@@ -195,9 +195,9 @@ export const AccountingDashboardPage: React.FC = () => {
                 variant="outlined"
                 fullWidth
                 endIcon={<ArrowForwardIcon />}
-                onClick={() => navigate(`${basePath}/documents`)}
+                onClick={() => navigate(`${basePath}/accounting/intake`)}
               >
-                Upload & Ingestion
+                Open Intake &amp; Preparation
               </Button>
             </Box>
           </Card>

@@ -28,3 +28,10 @@ export async function resumeWorkflow(
 ): Promise<WorkflowRun> {
   return http.post<WorkflowRun>(`${base(clientId, periodId)}/${workflowId}/resume`, {});
 }
+
+export async function resetWorkflows(
+  clientId: string,
+  periodId: string,
+): Promise<{ deleted_workflows: number; message: string }> {
+  return http.delete(`${base(clientId, periodId)}/reset`);
+}

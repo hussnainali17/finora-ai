@@ -157,6 +157,13 @@ class WorkflowOrchestrator:
                 )
                 state["intake_record_id"] = prep_result.get("intake_record_id")
                 state["transactions_count"] = prep_result.get("transactions_count", 0)
+                state["intake_preparation_completed"] = True
+                state["intake_summary"] = {
+                    "transactions_count": prep_result.get("transactions_count", 0),
+                    "ready_for_approval_count": prep_result.get("ready_for_approval_count", 0),
+                    "needs_review_count": prep_result.get("needs_review_count", 0),
+                    "duplicates_count": prep_result.get("duplicates_count", 0),
+                }
 
                 state["data_quality_passed"] = True
                 run.current_step = "accounting_review"
@@ -284,12 +291,20 @@ class WorkflowOrchestrator:
         if run.status != "paused_approval":
             raise ValueError(f"Workflow cannot be resumed from status '{run.status}'")
 
-        run.status = "running"
-        run.current_step = "financial_reporting"
-        run.checkpoint_id = None
-        run.state_data["ca_approval_granted"] = True
-        run.state_data["status"] = "running"
-        run.state_data["step"] = "financial_reporting"
+        if run.current_step == "intake_approval":
+            run.status = "running"
+            run.current_step = "accounting_review"
+            run.checkpoint_id = None
+            run.state_data["intake_approval_granted"] = True
+            run.state_data["status"] = "running"
+            run.state_data["step"] = "accounting_review"
+        else:
+            run.status = "running"
+            run.current_step = "financial_reporting"
+            run.checkpoint_id = None
+            run.state_data["ca_approval_granted"] = True
+            run.state_data["status"] = "running"
+            run.state_data["step"] = "financial_reporting"
         flag_modified(run, "state_data")
         await session.commit()
 

@@ -29,7 +29,7 @@ from app.accounting.validation import (
     validate_financial_statements,
     validate_trial_balance,
 )
-from app.models import ExtractedRow, ExtractedTable
+from app.models import Document, ExtractedRow, ExtractedTable, ExtractionRun
 from app.models.adjustments import PeriodAdjustment
 from app.models.reporting import AccountMapping, FinancialReport
 
@@ -56,13 +56,19 @@ class ReportingAgent:
             extra={"client_id": str(client_id), "period_id": str(period_id)},
         )
 
-        # 1. Fetch original Trial Balance extracted tables
+        # 1. Fetch original Trial Balance extracted tables from LIVE (non-deleted) documents
         tb_tables_res = await session.execute(
-            select(ExtractedTable).where(
+            select(ExtractedTable)
+            .join(ExtractionRun, ExtractedTable.run_id == ExtractionRun.id)
+            .join(Document, ExtractedTable.document_id == Document.id)
+            .where(
                 ExtractedTable.firm_id == firm_id,
                 ExtractedTable.client_id == client_id,
                 ExtractedTable.period_id == period_id,
                 ExtractedTable.detected_type.in_(["trial_balance", "tb"]),
+                ExtractionRun.is_current.is_(True),
+                Document.deleted_at.is_(None),
+                Document.status == "processed",
             )
         )
         tb_tables = list(tb_tables_res.scalars().all())

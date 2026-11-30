@@ -18,9 +18,11 @@ import {
 import {
   PlayArrow,
   Refresh,
+  RestartAlt,
   SkipNext,
   AutoAwesome,
   CheckCircle,
+  DeleteOutline,
   HourglassEmpty,
   Error as ErrorIcon,
   FactCheck,
@@ -31,6 +33,7 @@ import {
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   listWorkflows,
+  resetWorkflows,
   resumeWorkflow,
   startWorkflow,
 } from '../../services/workflowsApi';
@@ -57,6 +60,7 @@ export function WorkflowBoardPage(): React.JSX.Element {
   const [workflows, setWorkflows] = useState<WorkflowRun[]>([]);
   const [loading, setLoading] = useState(false);
   const [starting, setStarting] = useState(false);
+  const [resetting, setResetting] = useState(false);
   const [resuming, setResuming] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -117,6 +121,21 @@ export function WorkflowBoardPage(): React.JSX.Element {
     }
   };
 
+  const handleReset = async () => {
+    if (!clientId || !periodId) return;
+    if (!window.confirm('Reset the Autonomous Accounting Workflow runs for this client period?')) return;
+    setResetting(true);
+    setError(null);
+    try {
+      await resetWorkflows(clientId, periodId);
+      setWorkflows([]);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to reset workflow');
+    } finally {
+      setResetting(false);
+    }
+  };
+
   const activeWf = workflows[0];
   const activeStepIdx = activeWf
     ? STEPS_ORDER.indexOf(activeWf.current_step as WorkflowStep)
@@ -170,9 +189,28 @@ export function WorkflowBoardPage(): React.JSX.Element {
           </Button>
           {canExecute && (
             <Button
+              variant="outlined"
+              color="error"
+              startIcon={resetting ? <CircularProgress size={16} color="inherit" /> : <DeleteOutline />}
+              onClick={() => void handleReset()}
+              disabled={resetting || loading || workflows.length === 0}
+            >
+              Reset Workflow
+            </Button>
+          )}
+          {canExecute && (
+            <Button
               variant="contained"
               size="large"
-              startIcon={starting ? <CircularProgress size={16} color="inherit" /> : <PlayArrow />}
+              startIcon={
+                starting ? (
+                  <CircularProgress size={16} color="inherit" />
+                ) : activeWf ? (
+                  <RestartAlt />
+                ) : (
+                  <PlayArrow />
+                )
+              }
               onClick={() => void handleStart()}
               disabled={starting || loading || activeWf?.status === 'running'}
               sx={{
@@ -184,7 +222,11 @@ export function WorkflowBoardPage(): React.JSX.Element {
                 },
               }}
             >
-              {starting ? 'Starting Workflow...' : 'Start Workflow'}
+              {starting
+                ? 'Starting Workflow...'
+                : activeWf
+                  ? 'Restart on New Intake Data'
+                  : 'Start Workflow'}
             </Button>
           )}
         </Stack>
