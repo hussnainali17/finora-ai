@@ -13,8 +13,7 @@ import logging
 import uuid
 from typing import Any
 
-from fastapi import APIRouter, Depends, Query, Request
-from sqlalchemy.ext.asyncio import AsyncSession
+from fastapi import APIRouter, Depends, Query
 
 from app.api.deps import Principal, PrincipalDep, SessionDep
 from app.api.llm import get_gateway

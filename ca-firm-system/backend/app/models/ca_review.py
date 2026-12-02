@@ -111,7 +111,7 @@ class CAMessage(Base):
 
     id: Mapped[uuid.UUID] = uuid_pk()
     conversation_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("ca_conversations.id", ondelete="CASCADE"), nullable=False, index=True
+        ForeignKey("ca_conversations.id", ondelete="CASCADE"), nullable=False
     )
     firm_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
     sender_type: Mapped[str] = mapped_column(String(20), nullable=False)
@@ -147,7 +147,7 @@ class CACorrectionProposal(Base):
 
     id: Mapped[uuid.UUID] = uuid_pk()
     conversation_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("ca_conversations.id", ondelete="CASCADE"), nullable=False, index=True
+        ForeignKey("ca_conversations.id", ondelete="CASCADE"), nullable=False
     )
     firm_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
     client_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)

@@ -108,7 +108,7 @@ class ReviewFinding(Base):
 
     id: Mapped[uuid.UUID] = uuid_pk()
     review_run_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("review_runs.id", ondelete="CASCADE"), nullable=False, index=True
+        ForeignKey("review_runs.id", ondelete="CASCADE"), nullable=False
     )
     firm_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
     client_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)

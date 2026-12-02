@@ -16,7 +16,6 @@ from __future__ import annotations
 import logging
 import uuid
 from datetime import datetime
-from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import select
@@ -341,7 +340,6 @@ def _resolve_period_dates(table_data: list[dict[str, Any]], period_id: uuid.UUID
 
 
 def _parse_date(s: str):
-    from datetime import date
 
     for fmt in ("%Y-%m-%d", "%d/%m/%Y", "%d-%m-%Y"):
         try:

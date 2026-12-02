@@ -15,7 +15,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents.reporting_agent.agent import ReportingAgent
-from app.core.errors import NotFoundError, PermissionDeniedError
+from app.core.errors import NotFoundError
 from app.models.reporting import FinancialReport
 from app.services.authz import Principal, get_accessible_client, require_permission
 

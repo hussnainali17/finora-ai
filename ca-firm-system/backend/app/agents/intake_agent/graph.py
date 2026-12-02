@@ -14,7 +14,7 @@ import logging
 from collections import defaultdict
 from datetime import date
 from decimal import Decimal, InvalidOperation
-from typing import Any, Callable, TypedDict
+from typing import Any, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 

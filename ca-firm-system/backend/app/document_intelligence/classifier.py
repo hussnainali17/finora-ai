@@ -11,11 +11,9 @@ from __future__ import annotations
 import logging
 import re
 from dataclasses import dataclass, field
-from typing import Any
 
 from app.document_intelligence.categories import (
     ACCOUNTING_CATEGORY_KEYS,
-    AUDIT_CATEGORY_KEYS,
     TAXATION_CATEGORY_KEYS,
 )
 

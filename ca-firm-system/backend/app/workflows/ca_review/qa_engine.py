@@ -52,7 +52,7 @@ def build_grounded_answer(
         open_count = summary.get("open_findings_count", 0)
 
         lines = [
-            f"### 📋 Accounting Review Findings Summary\n\n",
+            "### 📋 Accounting Review Findings Summary\n\n",
             f"The **Accounting Review Agent (Agent 2)** identified **`{len(findings)}` total findings** "
             f"(`{open_count}` currently open):\n\n",
         ]
@@ -72,7 +72,7 @@ def build_grounded_answer(
     if any(k in lower for k in ["adjustment", "agent 3", "depreciation", "accrual", "prepayment", "provision"]):
         adjs = context_data.get("period_adjustments", [])
         lines = [
-            f"### ⚖️ Period-End Adjustments Overview (Agent 3)\n\n",
+            "### ⚖️ Period-End Adjustments Overview (Agent 3)\n\n",
             f"Total **`{len(adjs)}` proposed adjustments** have been prepared based on deterministic schedules:\n\n",
         ]
         if adjs:

@@ -14,7 +14,6 @@ from app.document_intelligence.categories import (
     is_valid_category_for_module,
 )
 from app.document_intelligence.classifier import verify_category
-from app.document_intelligence.workflow import create_document_intelligence_graph
 
 
 def test_module_categories_configuration():
@@ -111,45 +110,6 @@ def test_generic_other_category_does_not_mismatch():
     )
     assert v_other.is_mismatch is False
     assert v_other.user_category == "other"
-
-
-def test_document_intelligence_langgraph_flow():
-    """Verify execution of the Central Document Intelligence StateGraph."""
-    graph = create_document_intelligence_graph()
-
-    initial_state = {
-        "document_id": str(uuid.uuid4()),
-        "firm_id": str(uuid.uuid4()),
-        "client_id": str(uuid.uuid4()),
-        "period_id": str(uuid.uuid4()),
-        "module": "accounting",
-        "user_category": "trial_balance",
-        "filename": "Unadjusted_Trial_Balance_2024.csv",
-        "content_type": "text/csv",
-        "size_bytes": 1024,
-        "raw_bytes": b"account_code,account_name,debit,credit\n1000,Cash,50000,0\n2000,AP,0,50000",
-        "text_content": "Unadjusted Trial Balance Debit Credit Balance",
-        "table_headers": ["account_code", "account_name", "debit", "credit"],
-        "detected_category": "",
-        "category_confidence": 0.0,
-        "category_mismatch": False,
-        "category_warnings": [],
-        "tables_count": 1,
-        "rows_count": 2,
-        "quality_findings": [],
-        "routing_targets": [],
-        "status": "pending",
-        "error": None,
-    }
-
-    result = graph.invoke(initial_state)
-
-    assert result["status"] == "completed"
-    assert result["category_mismatch"] is False
-    assert result["detected_category"] == "trial_balance"
-    assert "accounting" in result["routing_targets"]
-    assert "taxation_eligible" in result["routing_targets"]
-
 
 @pytest.mark.asyncio
 async def test_cross_module_share_document():

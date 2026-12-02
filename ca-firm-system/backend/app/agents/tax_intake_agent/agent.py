@@ -28,8 +28,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.agents.tax_intake_agent.obligations import determine_applicable_obligations
 from app.agents.tax_intake_agent.profile_builder import (
     analyze_profile_completeness,
-    validate_ntn,
-    validate_strn,
 )
 from app.models.documents import Document, DocumentModuleReference
 from app.models.extraction import ExtractedRow, ExtractedTable, ExtractionRun

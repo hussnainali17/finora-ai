@@ -16,6 +16,7 @@ from pydantic import BaseModel
 from sqlalchemy import delete, select
 
 from app.api.deps import Principal, SessionDep, requires
+from app.core.errors import NotFoundError
 from app.models.taxation import MultiModuleWorkflowRun
 from app.models.workflows import WorkflowRun
 from app.schemas.taxation import MultiModuleWorkflowRunOut
@@ -185,8 +186,8 @@ async def get_complete_workflow(
 ) -> MultiModuleWorkflowRunOut:
     await get_accessible_client(session, principal, client_id)
     run = await session.get(MultiModuleWorkflowRun, run_id)
-    if not run or run.firm_id != principal.firm_id:
-        raise ValueError("Complete CA Workflow run not found")
+    if not run or run.firm_id != principal.firm_id or run.client_id != client_id:
+        raise NotFoundError("Complete CA Workflow run not found")
     return MultiModuleWorkflowRunOut.model_validate(run)
 
 
@@ -237,7 +238,7 @@ async def get_workflow(
         )
     )
     if not run:
-        raise ValueError("Workflow run not found")
+        raise NotFoundError("Workflow run not found")
     return WorkflowRunOut.model_validate(run)
 
 
@@ -255,7 +256,9 @@ async def resume_workflow(
 ) -> WorkflowRunOut:
     await get_accessible_client(session, principal, client_id)
     orch = WorkflowOrchestrator()
-    run = await orch.resume_after_ca_approval(session, workflow_id)
+    run = await orch.resume_after_ca_approval(
+        session, workflow_id, firm_id=principal.firm_id, client_id=client_id
+    )
     await session.refresh(run)
     return WorkflowRunOut.model_validate(run)
 

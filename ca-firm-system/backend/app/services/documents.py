@@ -28,6 +28,7 @@ from app.core.errors import (
     NotFoundError,
     UnsupportedMediaTypeError,
 )
+from app.document_intelligence.categories import is_valid_category_for_module
 from app.integrations.storage.s3 import ObjectStore
 from app.models import AccountingPeriod, Document, DocumentModuleReference, User
 from app.services import uploads
@@ -119,6 +120,8 @@ async def upload_document(
     scanner: uploads.FileScanner | None = None,
 ) -> Document:
     require_permission(principal, "document:upload")
+    if not is_valid_category_for_module(module, category):
+        raise DomainValidationError(f"'{category}' is not a valid category for the {module} module")
     client, period = await _scoped_period(session, principal, client_id, period_id)
     if client.status != "active":  # type: ignore[attr-defined]
         raise ConflictError("Cannot upload to an archived client")

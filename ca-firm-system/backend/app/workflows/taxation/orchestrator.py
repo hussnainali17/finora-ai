@@ -1,45 +1,39 @@
-"""Independent LangGraph workflow execution for the Pakistan Taxation Module.
+"""Taxation workflow runner.
 
-Flow:
-1. Agent 1: Tax Intake & Taxpayer Profile (determines obligations, flags missing data)
-2. Agent 2: Tax Data & Reconciliation (consumes approved accounting outputs or direct client records)
-3. Agent 3: Tax Computation & Compliance (deterministic Pakistan tax rules engine)
-4. Agent 4: Tax Review & Filing Pack (cross-checks, IRIS return draft)
-5. HUMAN-IN-THE-LOOP CHECKPOINT: Pauses for CA review and sign-off
-6. CA Approval: Publishes approved tax outputs to the Central Shared Data Layer
+Owns the durable run (``TaxWorkflowRun``): creating it, driving the taxation graph
+(``app.workflows.taxation.graph``) and writing the state back after every node. The graph decides
+what happens next.
 """
 
 from __future__ import annotations
 
 import logging
 import uuid
-from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm.attributes import flag_modified
 
-from app.agents.tax_computation_agent.agent import TaxComputationAgent
-from app.agents.tax_data_agent.agent import TaxDataAgent
-from app.agents.tax_intake_agent.agent import TaxIntakeAgent
-from app.agents.tax_review_agent.agent import TaxReviewAgent
 from app.api.deps import Principal
-from app.integrations.kafka import WORKFLOW_STATUS, get_event_publisher
-from app.integrations.kafka.publisher import EventEnvelope
-from app.models.taxation import (
-    TaxEngagement,
-    TaxReturnDraft,
-    TaxWorkflowRun,
-    TaxpayerProfile,
+from app.core.errors import ConflictError, NotFoundError
+from app.models.taxation import TaxEngagement, TaxWorkflowRun
+from app.workflows.engine import (
+    WorkflowRuntime,
+    emit_status,
+    mark_failed,
+    reportable,
+    run_graph,
+    save_run,
 )
 from app.workflows.states.taxation_state import TaxationModuleState
+from app.workflows.taxation.graph import get_taxation_graph
 
 logger = logging.getLogger("app.workflows.taxation")
 
+_STEP = {"step_column": "current_step", "step_key": "step"}
+
 
 class TaxWorkflowOrchestrator:
-    """Coordinates the 4 Pakistan Tax agents with independent checkpoints and CA approval gate."""
+    """Starts, resumes and records Taxation workflow runs."""
 
     async def initiate_workflow(
         self,
@@ -53,13 +47,31 @@ class TaxWorkflowOrchestrator:
         source_origin: str = "approved_accounting",
         accounting_version: int | None = None,
     ) -> TaxWorkflowRun:
-        """Starts a new independent taxation workflow run."""
+        """Starts a new taxation run and executes it up to the CA approval gate."""
         engagement = await session.get(TaxEngagement, engagement_id)
-        if not engagement:
-            raise ValueError(f"TaxEngagement {engagement_id} not found.")
+        if (
+            not engagement
+            or engagement.firm_id != firm_id
+            or engagement.client_id != client_id
+        ):
+            raise NotFoundError(f"TaxEngagement {engagement_id} not found.")
 
-        initial_state: TaxationModuleState = {
-            "workflow_id": "",
+        run = TaxWorkflowRun(
+            firm_id=firm_id,
+            client_id=client_id,
+            period_id=period_id,
+            engagement_id=engagement_id,
+            status="running",
+            current_step="intake_profile",
+            initiated_by=principal.user_id,
+            state_data={},
+        )
+        session.add(run)
+        await session.commit()
+        await session.refresh(run)
+
+        state: TaxationModuleState = {
+            "workflow_id": str(run.id),
             "firm_id": str(firm_id),
             "client_id": str(client_id),
             "period_id": str(period_id),
@@ -67,6 +79,7 @@ class TaxWorkflowOrchestrator:
             "tax_year": engagement.tax_year,
             "step": "intake_profile",
             "status": "running",
+            "gate_checkpoint": None,
             "taxpayer_profile": {},
             "obligations": [],
             "missing_information": [],
@@ -88,123 +101,10 @@ class TaxWorkflowOrchestrator:
             "stale_reason": None,
             "error": None,
         }
-
-        run = TaxWorkflowRun(
-            firm_id=firm_id,
-            client_id=client_id,
-            period_id=period_id,
-            engagement_id=engagement_id,
-            status="running",
-            current_step="intake_profile",
-            initiated_by=principal.user_id,
-            state_data=initial_state,  # type: ignore[arg-type]
-        )
-        session.add(run)
-        await session.commit()
-        await session.refresh(run)
-
-        run.state_data["workflow_id"] = str(run.id)
-        await session.commit()
-
-        # Execute workflow forward
-        await self._step_next(session, run, principal)
-        await session.refresh(run)
-        return run
-
-    async def _step_next(
-        self,
-        session: AsyncSession,
-        run: TaxWorkflowRun,
-        principal: Principal,
-    ) -> None:
-        """Executes taxation workflow graph forward until CA approval checkpoint or completion."""
-        state: TaxationModuleState = run.state_data  # type: ignore[assignment]
-        engagement_id = uuid.UUID(state["engagement_id"])
-
-        try:
-            # Step 1: Agent 1 (Tax Intake & Taxpayer Profile)
-            if run.current_step == "intake_profile":
-                logger.info("tax_orchestrator: running Agent 1 Tax Intake", extra={"run_id": str(run.id)})
-                intake_agent = TaxIntakeAgent()
-                intake_res = await intake_agent.execute_intake(
-                    session,
-                    engagement_id=engagement_id,
-                )
-                state["taxpayer_profile"] = intake_res["taxpayer_profile"]
-                state["obligations"] = intake_res["obligations"]
-                state["missing_information"] = intake_res["missing_information"]
-                run.current_step = "data_reconciliation"
-                state["step"] = "data_reconciliation"
-                await session.commit()
-
-            # Step 2: Agent 2 (Tax Data & Reconciliation)
-            if run.current_step == "data_reconciliation":
-                logger.info("tax_orchestrator: running Agent 2 Tax Data & Reconciliation", extra={"run_id": str(run.id)})
-                data_agent = TaxDataAgent()
-                data_res = await data_agent.execute_data_and_reconciliation(
-                    session,
-                    engagement_id=engagement_id,
-                    principal=principal,
-                    source_origin_preference=state.get("source_data_origin", "approved_accounting"),
-                    version=state.get("accounting_output_version"),
-                )
-                state["source_data_origin"] = data_res["source_origin"]
-                state["accounting_output_version"] = data_res["accounting_version"]
-                state["tax_mapping"] = data_res["mapping"]
-                state["reconciliations"] = data_res["reconciliations"]
-                state["reconciliation_exceptions"] = data_res["exceptions"]
-                run.current_step = "computation_compliance"
-                state["step"] = "computation_compliance"
-                await session.commit()
-
-            # Step 3: Agent 3 (Tax Computation & Compliance)
-            if run.current_step == "computation_compliance":
-                logger.info("tax_orchestrator: running Agent 3 Tax Computation", extra={"run_id": str(run.id)})
-                comp_agent = TaxComputationAgent()
-                comp_res = await comp_agent.execute_computation(
-                    session,
-                    engagement_id=engagement_id,
-                )
-                state["tax_rule_version"] = comp_res["rule_set_version"]
-                state["tax_computation"] = comp_res["income_tax"]
-                state["calculation_trace"] = comp_res["income_tax"].get("calculation_trace", [])
-                run.current_step = "review_filing_pack"
-                state["step"] = "review_filing_pack"
-                await session.commit()
-
-            # Step 4: Agent 4 (Tax Review & Filing Pack)
-            if run.current_step == "review_filing_pack":
-                logger.info("tax_orchestrator: running Agent 4 Tax Review & Filing Pack", extra={"run_id": str(run.id)})
-                review_agent = TaxReviewAgent()
-                review_res = await review_agent.generate_review_and_draft(
-                    session,
-                    engagement_id=engagement_id,
-                )
-                state["validation_results"] = review_res["review_report"]
-                state["risk_findings"] = review_res["review_report"].get("findings", [])
-                state["filing_pack"] = review_res["iris_mapping"]
-
-                # HUMAN-IN-THE-LOOP CHECKPOINT: Pause for CA Review & Sign-Off
-                run.status = "paused_approval"
-                run.current_step = "paused_approval"
-                run.checkpoint_id = f"tax_ca_approval_{run.id}"
-                state["status"] = "paused_approval"
-                state["step"] = "paused_approval"
-                flag_modified(run, "state_data")
-                await session.commit()
-                await self._emit_status(run)
-                logger.info("tax_orchestrator paused at CA approval checkpoint", extra={"run_id": str(run.id)})
-                return
-
-        except Exception as exc:
-            logger.exception("tax_orchestrator execution error", extra={"run_id": str(run.id)})
-            run.status = "failed"
-            run.error_message = str(exc)
-            state["status"] = "failed"
-            state["error"] = str(exc)
-            flag_modified(run, "state_data")
-            await session.commit()
-            await self._emit_status(run)
+        return await self._execute(
+            session, run.id, state, WorkflowRuntime(session=session, principal=principal),
+            fail_run_on_error=True,
+        )  # fmt: skip
 
     async def resume_after_ca_approval(
         self,
@@ -213,66 +113,62 @@ class TaxWorkflowOrchestrator:
         principal: Principal,
         notes: str | None = None,
     ) -> TaxWorkflowRun:
-        """Resumes workflow execution after CA reviewer grants approval."""
+        """CA sign-off on a paused run. The lookup is scoped to the principal's firm."""
         run = await session.get(TaxWorkflowRun, workflow_id)
-        if not run:
-            raise ValueError("TaxWorkflowRun not found")
+        if run is None or run.firm_id != principal.firm_id:
+            raise NotFoundError("TaxWorkflowRun not found")
         if run.status != "paused_approval":
-            raise ValueError(f"TaxWorkflowRun cannot be resumed from status '{run.status}'")
+            raise ConflictError(f"TaxWorkflowRun cannot be resumed from status '{run.status}'")
 
-        # 1. Fetch draft to approve
-        draft_res = await session.scalars(
-            select(TaxReturnDraft)
-            .where(TaxReturnDraft.engagement_id == run.engagement_id)
-            .order_by(desc(TaxReturnDraft.version))
-        )
-        draft = draft_res.first()
-        if not draft:
-            raise ValueError("Draft return not found to sign off.")
+        state: TaxationModuleState = dict(run.state_data)  # type: ignore[assignment]
+        state["ca_approval_granted"] = True
+        # A failed sign-off (e.g. missing permission) leaves the run paused so it can be retried.
+        return await self._execute(
+            session, workflow_id, state,
+            WorkflowRuntime(session=session, principal=principal, notes=notes),
+            fail_run_on_error=False,
+        )  # fmt: skip
 
-        # 2. Formal CA Sign-off via Agent 4 (which publishes to Central Shared Data Layer)
-        review_agent = TaxReviewAgent()
-        signed_draft = await review_agent.sign_off_tax_pack(
-            session,
-            principal,
-            draft_id=draft.id,
-            notes=notes or "Approved and finalized in Tax Workflow",
-        )
+    async def _execute(
+        self,
+        session: AsyncSession,
+        run_id: uuid.UUID,
+        state: TaxationModuleState,
+        runtime: WorkflowRuntime,
+        *,
+        fail_run_on_error: bool,
+    ) -> TaxWorkflowRun:
+        async def persist(current: dict[str, Any]) -> None:
+            await save_run(session, TaxWorkflowRun, run_id, current, **_STEP)
 
-        run.status = "completed"
-        run.current_step = "completed"
-        run.checkpoint_id = None
-        run.state_data["ca_approval_granted"] = True
-        run.state_data["status"] = "completed"
-        run.state_data["step"] = "completed"
-        run.state_data["published_output_id"] = str(signed_draft.id)
-        flag_modified(run, "state_data")
-        await session.commit()
-        await self._emit_status(run)
+        try:
+            final = await run_graph(
+                get_taxation_graph(), state, runtime=runtime, thread_id=str(run_id), persist=persist
+            )
+        except Exception as exc:
+            if not fail_run_on_error:
+                await session.rollback()
+                raise
+            logger.exception("taxation workflow error", extra={"run_id": str(run_id)})
+            run = await mark_failed(session, TaxWorkflowRun, run_id, exc, **_STEP)
+            await self._announce(run)
+            return run
 
-        logger.info("tax_orchestrator completed successfully after CA approval", extra={"run_id": str(run.id)})
+        run = await session.get(TaxWorkflowRun, run_id, populate_existing=True)
+        assert run is not None
+        if reportable(final):
+            await self._announce(run)
         return run
 
-    async def _emit_status(self, run: TaxWorkflowRun) -> None:
-        """Publishes Kafka workflow status event."""
-        try:
-            pub = get_event_publisher()
-            envelope = EventEnvelope(
-                event_type="workflow.status",
-                schema_version=1,
-                tenant_id=run.firm_id,
-                client_id=run.client_id,
-                accounting_period_id=run.period_id,
-                correlation_id=str(run.id),
-                payload={
-                    "workflow_type": "taxation",
-                    "workflow_id": str(run.id),
-                    "engagement_id": str(run.engagement_id),
-                    "status": run.status,
-                    "step": run.current_step,
-                    "error_message": run.error_message or "",
-                },
-            )
-            await pub.publish(WORKFLOW_STATUS, str(run.id), envelope)
-        except Exception:
-            logger.warning("failed to publish tax workflow-status kafka event")
+    @staticmethod
+    async def _announce(run: TaxWorkflowRun) -> None:
+        await emit_status(
+            run,
+            {
+                "workflow_type": "taxation",
+                "engagement_id": str(run.engagement_id),
+                "status": run.status,
+                "step": run.current_step,
+                "error_message": run.error_message or "",
+            },
+        )

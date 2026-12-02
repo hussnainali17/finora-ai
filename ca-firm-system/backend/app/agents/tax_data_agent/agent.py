@@ -34,7 +34,6 @@ from app.agents.tax_data_agent.reconciler import (
 )
 from app.api.deps import Principal
 from app.models.extraction import ExtractedRow, ExtractedTable
-from app.models.shared_data import ApprovedModuleOutput
 from app.models.taxation import TaxEngagement, TaxWorkpaper
 from app.services.shared_data import get_latest_approved_accounting_output
 

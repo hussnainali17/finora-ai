@@ -26,6 +26,7 @@ class TaxationModuleState(TypedDict, total=False):
         "failed",
     ]
     status: Literal["running", "paused_approval", "completed", "failed"]
+    gate_checkpoint: str | None
 
     # Agent 1 outputs
     taxpayer_profile: dict[str, Any]

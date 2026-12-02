@@ -10,7 +10,6 @@ Resolves statutory obligations under:
 
 from __future__ import annotations
 
-from typing import Any
 
 
 def determine_applicable_obligations(

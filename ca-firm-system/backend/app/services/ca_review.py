@@ -209,9 +209,8 @@ async def post_message_and_execute_turn(
 
     # 4. Compile and Run LangGraph Workflow
     workflow = create_ca_review_workflow(session, llm_gateway=llm_gateway)
-    thread_config = {"configurable": {"thread_id": str(conversation_id)}}
 
-    final_state = await workflow.ainvoke(initial_state, config=thread_config)
+    final_state = await workflow.ainvoke(initial_state)
 
     # 5. Handle Proposal if generated
     saved_proposal: CACorrectionProposal | None = None

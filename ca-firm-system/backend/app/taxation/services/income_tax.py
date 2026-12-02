@@ -14,9 +14,6 @@ from decimal import Decimal, ROUND_HALF_UP
 from typing import Any
 
 from app.taxation.rules.rates import (
-    CORPORATE_TAX_RATE_TY2025,
-    MINIMUM_TAX_RATE_DEFAULT,
-    ACT_TAX_RATE,
     resolve_rule_set,
     resolve_super_tax_rate,
 )

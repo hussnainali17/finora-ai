@@ -21,7 +21,7 @@ Browser ──> Nginx :8080 ──> /      Frontend (React + MUI, Vite dev serve
 - The browser only talks to the backend (through Nginx). It never calls LiteLLM, Kafka, MinIO or Postgres.
 - Provider API keys are read only by the `litellm` container. The backend holds a LiteLLM key (master key in
   Phase 0; a scoped virtual key from Phase 4).
-- Kafka = async transport; LangGraph (Phase 9) = workflow state. Neither replaces the other.
+- Kafka = async transport; LangGraph = workflow control flow (see `docs/workflows.md`); the run tables hold its durable state. Neither replaces the other.
 - Empty package skeletons (`agents/`, `accounting/`, `workflows/`, ...) mark where later phases land.
 
 ## Identity and tenancy (Phase 1)

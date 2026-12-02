@@ -7,14 +7,10 @@ existing Accounting, Audit, and Tax agents.
 from __future__ import annotations
 
 import logging
-import uuid
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.accounting_review import ReviewFinding
-from app.workflows.ca_review.state import TargetAgentType
 
 logger = logging.getLogger("app.workflows.ca_review.instruction")
 
@@ -117,16 +113,16 @@ def execute_ca_instruction(
 
     # Format Markdown
     md_lines = [
-        f"### 🔍 Agent Instruction Executed\n",
+        "### 🔍 Agent Instruction Executed\n",
         f"**Instruction:** *\"{user_message}\"*\n",
-        f"- **Target Agents:** Agent 2 (Accounting Review) & Audit Recheck",
+        "- **Target Agents:** Agent 2 (Accounting Review) & Audit Recheck",
         f"- **Filter Criteria:** Transactions exceeding **PKR {threshold:,.2f}** without supporting invoices",
         f"- **Total Transactions Scanned:** `{result_data['scanned_transactions']}`",
         f"- **High-Value Transactions Found:** `{result_data['matching_high_value_count']}`",
         f"- **Flagged (Missing Supporting Invoice):** **`{result_data['flagged_missing_doc_count']}` items**\n",
-        f"#### Identified Exception Transactions:\n",
-        f"| Ref / Invoice | Date | Counterparty / Description | Amount | Audit Status |",
-        f"| :--- | :--- | :--- | :--- | :--- |",
+        "#### Identified Exception Transactions:\n",
+        "| Ref / Invoice | Date | Counterparty / Description | Amount | Audit Status |",
+        "| :--- | :--- | :--- | :--- | :--- |",
     ]
 
     for itm in result_data["flagged_items"][:8]:

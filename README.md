@@ -87,13 +87,13 @@ flowchart TD
    - Immutable document storage in MinIO with transactional outbox events published to Kafka.
    - Versioned `ApprovedModuleOutput` registry with dependency invalidation: when an accounting run is updated (e.g., `v1 → v2`), dependent taxation runs are automatically flagged `is_outdated=True`.
 
-2. **Accounting Module — 4 LangGraph Agents (`backend/app/agents/`)**
+2. **Accounting Module — 4 Agents orchestrated by a LangGraph workflow (`backend/app/agents/`, `backend/app/workflows/accounting/`; see `ca-firm-system/docs/workflows.md`)**
    - **Agent 1 (`intake_agent`)**: Parses Excel (`.xlsx`, `.xls`), CSV, digital PDFs, and scanned PDFs/images (via `ocrmypdf` / Tesseract OCR), classifying columns, normalizing dates/amounts, and flagging data-quality anomalies.
    - **Agent 2 (`accounting_review_agent`)**: Reconciles sales, purchases, cash/bank records, inventory, and payroll; detects duplicates, discrepancies, and missing supporting records.
    - **Agent 3 (`adjustments_agent`)**: Computes accruals, prepayments, and depreciation schedules (Straight Line / Reducing Balance) and proposes adjusting journal entries.
    - **Agent 4 (`reporting_agent`)**: Produces the Adjusted Trial Balance, Balance Sheet, and Profit & Loss Statement with balance-sheet tie-out validation after CA Gate 1 approval.
 
-3. **Pakistan Taxation Module — 4 LangGraph Agents (`backend/app/agents/tax_*`, `backend/app/taxation/`)**
+3. **Pakistan Taxation Module (partially implemented) — 4 Agents orchestrated by a LangGraph workflow (`backend/app/agents/tax_*`, `backend/app/taxation/`)**
    - **Agent 1 (`tax_intake_agent`)**: Captures taxpayer legal form, NTN, STRN, residential status, and obligations under the Income Tax Ordinance 2001, Sales Tax Act 1990, and provincial authorities (PRA, SRB, KPRA, BRA, ICT).
    - **Agent 2 (`tax_data_agent`)**: Supports **Mode A (Integrated)** using published Accounting outputs or **Mode B (Standalone)** using raw client files; maps Trial Balance accounts to FBR categories and reconciles WHT certificates (CPRs).
    - **Agent 3 (`tax_computation_agent`)**: Deterministic `Decimal` Book-to-Tax bridge (`Taxable Income = PBT + Inadmissible Expenses (s.21) - Admissible Deductions (s.22)`) comparing Normal CIT, Minimum Tax (s.113), Alternate Corporate Tax (s.113C), and Super Tax (s.4C) slabs.
@@ -114,9 +114,9 @@ flowchart TD
 |---|---|---|
 | **Backend Runtime** | Python | `3.12` (container) / `>=3.11` required |
 | **Backend Framework** | FastAPI, Pydantic, Uvicorn | `>=0.115`, Pydantic `>=2.8`, Uvicorn `>=0.30` |
-| **Agent Orchestration** | LangGraph, LiteLLM SDK | `langgraph >=0.2`, `litellm >=1.40.0` |
+| **Agent Orchestration** | LangGraph (LLM calls go through the LiteLLM proxy over HTTP) | `langgraph >=0.2,<1.0` |
 | **ORM & Migrations** | SQLAlchemy (Async), asyncpg, Alembic | `sqlalchemy[asyncio] >=2.0`, `alembic >=1.13` |
-| **Document & OCR** | PyMuPDF, openpyxl, xlrd, ocrmypdf, ReportLab, Tesseract OCR | `pymupdf >=1.24`, `ocrmypdf >=16.0`, `tesseract-ocr` |
+| **Document & OCR** | PyMuPDF, openpyxl, xlrd, ocrmypdf, Tesseract OCR | `pymupdf >=1.24`, `ocrmypdf >=16.0`, `tesseract-ocr` |
 | **Frontend** | React, TypeScript, Material UI, Vite | React `18.3.x`, TS `~5.6.2`, MUI `6.1.x`, Vite `5.4.x` |
 | **Node.js** | Node.js | `22` (Docker) / `20+` (local host) |
 | **Database** | PostgreSQL | `16-alpine` |

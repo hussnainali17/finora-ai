@@ -163,7 +163,7 @@ Firm Admin: whole firm. Others with the permission: only events tied to their as
 ## Workflows Orchestration (Phase 9) - `/clients/{client_id}/periods/{period_id}/workflows`
 | Method & path | Permission | Notes |
 |---|---|---|
-| `POST /` | `workflow:execute` | 201 `WorkflowRunOut`. Starts end-to-end LangGraph coordination of Agents 1 through 4. |
+| `POST /` | `workflow:execute` | 201 `WorkflowRunOut`. Starts the accounting LangGraph workflow (Agents 1 through 4); runs until a gate or completion. |
 | `GET /` | `workflow:read` | `list[WorkflowRunOut]`. Lists historical and active workflow runs. |
 | `GET /{workflow_id}` | `workflow:read` | `WorkflowRunOut`. Shows current step, state data, and checkpoint ID. |
-| `POST /{workflow_id}/resume` | `workflow:execute` | 200 `WorkflowRunOut`. Resumes execution after CA approval checkpoint. |
+| `POST /{workflow_id}/resume` | `workflow:execute` | 200 `WorkflowRunOut`. Resumes execution after CA approval checkpoint. 404 if the run is not in the caller's firm/client, 409 if it is not paused. |

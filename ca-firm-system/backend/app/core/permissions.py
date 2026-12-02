@@ -49,6 +49,10 @@ PERMISSIONS: Final[dict[str, str]] = {
     "tax:approve": "Approve tax calculations, book-to-tax adjustments and return filing packs (CA authority)",
     "shared:read": "View central shared data layer records and published outputs",
     "shared:publish": "Publish approved module outputs to the central shared data layer",
+    # CA Review assistant (seeded by migration 0011)
+    "ca_review:read": "View CA Review conversation history, source documents context, and proposals",
+    "ca_review:write": "Send questions, identify errors, request corrections, and give agent instructions",
+    "ca_review:approve": "Approve or reject correction proposals and trigger agent re-execution",
 }
 
 FIRM_ADMIN = "firm_admin"
@@ -96,6 +100,9 @@ ROLES: Final[dict[str, tuple[str, str, frozenset[str]]]] = {
                 "workflow:read",
                 "workflow:execute",
                 "tax:read",
+                "ca_review:read",
+                "ca_review:write",
+                "ca_review:approve",
                 "tax:manage",
                 "tax:approve",
                 "shared:read",
@@ -127,6 +134,8 @@ ROLES: Final[dict[str, tuple[str, str, frozenset[str]]]] = {
                 "workflow:read",
                 "workflow:execute",
                 "tax:read",
+                "ca_review:read",
+                "ca_review:write",
                 "tax:manage",
                 "shared:read",
                 "shared:publish",
@@ -147,6 +156,7 @@ ROLES: Final[dict[str, tuple[str, str, frozenset[str]]]] = {
                 "report:read",
                 "workflow:read",
                 "tax:read",
+                "ca_review:read",
                 "shared:read",
             }
         ),

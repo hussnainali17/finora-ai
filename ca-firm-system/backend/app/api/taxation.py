@@ -12,7 +12,6 @@ Provides endpoints for:
 from __future__ import annotations
 
 import uuid
-from typing import Any
 
 from fastapi import APIRouter, Depends, Query
 
@@ -21,6 +20,8 @@ from app.agents.tax_data_agent.agent import TaxDataAgent
 from app.agents.tax_intake_agent.agent import TaxIntakeAgent
 from app.agents.tax_review_agent.agent import TaxReviewAgent
 from app.api.deps import Principal, SessionDep, requires
+from app.core.errors import NotFoundError
+from app.models.taxation import TaxEngagement, TaxWorkflowRun
 from app.schemas.taxation import (
     CreateTaxEngagementIn,
     FilingEvidenceIn,
@@ -46,6 +47,17 @@ router = APIRouter(
 
 
 # ----------------------------------------------------------------------------- Engagements
+
+async def _engagement_in_scope(
+    session: SessionDep, principal: Principal, client_id: uuid.UUID, engagement_id: uuid.UUID
+) -> TaxEngagement:
+    """The engagement, only if it belongs to the caller's firm, an accessible client and this URL."""
+    engagement = await tax_svc.get_tax_engagement(session, principal, engagement_id)
+    if engagement.client_id != client_id:
+        raise NotFoundError("Tax engagement not found")
+    return engagement
+
+
 @router.post(
     "/engagements",
     response_model=TaxEngagementOut,
@@ -109,6 +121,7 @@ async def execute_intake(
     principal: Principal = Depends(requires("tax:manage")),
     body: TaxpayerProfileIn | None = None,
 ) -> dict:
+    await _engagement_in_scope(session, principal, client_id, engagement_id)
     agent = TaxIntakeAgent()
     return await agent.execute_intake(
         session,
@@ -148,6 +161,7 @@ async def execute_reconcile(
     source_origin: str = Query(default="approved_accounting"),
     version: int | None = Query(default=None),
 ) -> dict:
+    await _engagement_in_scope(session, principal, client_id, engagement_id)
     agent = TaxDataAgent()
     return await agent.execute_data_and_reconciliation(
         session,
@@ -190,6 +204,7 @@ async def execute_compute(
     session: SessionDep,
     principal: Principal = Depends(requires("tax:manage")),
 ) -> dict:
+    await _engagement_in_scope(session, principal, client_id, engagement_id)
     agent = TaxComputationAgent()
     return await agent.execute_computation(session, engagement_id=engagement_id)
 
@@ -223,6 +238,7 @@ async def execute_review(
     session: SessionDep,
     principal: Principal = Depends(requires("tax:manage")),
 ) -> dict:
+    await _engagement_in_scope(session, principal, client_id, engagement_id)
     agent = TaxReviewAgent()
     return await agent.generate_review_and_draft(session, engagement_id=engagement_id)
 
@@ -308,6 +324,7 @@ async def start_tax_workflow(
     session: SessionDep,
     principal: Principal = Depends(requires("workflow:execute")),
 ) -> TaxWorkflowRunOut:
+    await _engagement_in_scope(session, principal, client_id, body.engagement_id)
     wf = TaxWorkflowOrchestrator()
     run = await wf.initiate_workflow(
         session,
@@ -357,7 +374,7 @@ async def get_tax_workflow(
     session: SessionDep,
     principal: Principal = Depends(requires("workflow:read")),
 ) -> TaxWorkflowRunOut:
-    run = await session.get(tax_svc.TaxWorkflowRun, workflow_id)
+    run = await session.get(TaxWorkflowRun, workflow_id)
     if not run or run.firm_id != principal.firm_id:
         raise NotFoundError("TaxWorkflowRun not found")
     return TaxWorkflowRunOut.model_validate(run)

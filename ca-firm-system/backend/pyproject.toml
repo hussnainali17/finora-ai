@@ -30,8 +30,6 @@ dependencies = [
   "ocrmypdf>=16.0",
   "pypdfium2>=4.30",
   "langgraph>=0.2,<1.0",
-  "reportlab>=4.0,<5.0",
-  "litellm>=1.40.0",
 ]
 
 [project.optional-dependencies]

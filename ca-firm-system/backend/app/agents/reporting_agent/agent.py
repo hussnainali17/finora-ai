@@ -14,13 +14,11 @@ from __future__ import annotations
 import io
 import logging
 import uuid
-from collections import defaultdict
-from datetime import datetime
 from decimal import Decimal
 from typing import Any
 
 from openpyxl import Workbook
-from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+from openpyxl.styles import Alignment, Font, PatternFill
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -31,7 +29,7 @@ from app.accounting.validation import (
 )
 from app.models import Document, ExtractedRow, ExtractedTable, ExtractionRun
 from app.models.adjustments import PeriodAdjustment
-from app.models.reporting import AccountMapping, FinancialReport
+from app.models.reporting import FinancialReport
 
 logger = logging.getLogger("app.agents.reporting")
 

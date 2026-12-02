@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import logging
 import uuid
-from typing import Any
 
 from sqlalchemy import desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -20,7 +19,6 @@ from app.models.taxation import (
     TaxEngagement,
     TaxpayerProfile,
     TaxReturnDraft,
-    TaxWorkflowRun,
     TaxWorkpaper,
 )
 from app.services.clients import get_accessible_client

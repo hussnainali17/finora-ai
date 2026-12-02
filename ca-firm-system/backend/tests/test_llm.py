@@ -595,6 +595,7 @@ async def test_availability_reflects_what_the_gateway_serves(
         "strong-general": False,
         "claude-balanced": False,
         "gemini-fast": True,
+        "hy4-flash": False,
     }
 
 

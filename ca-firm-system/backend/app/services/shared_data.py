@@ -15,9 +15,8 @@ from sqlalchemy import desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import Principal, require_permission
-from app.core.errors import DomainValidationError, NotFoundError
+from app.core.errors import DomainValidationError
 from app.models.adjustments import PeriodAdjustment
-from app.models.identity import AccountingPeriod, Client
 from app.models.reporting import AccountMapping, FinancialReport
 from app.models.shared_data import ApprovedModuleOutput
 from app.services.audit import record_audit

@@ -23,6 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.agents.tax_review_agent.cross_checks import run_tax_cross_checks
 from app.agents.tax_review_agent.iris_mapper import map_to_fbr_iris_fields
 from app.api.deps import Principal, require_permission
+from app.core.errors import NotFoundError
 from app.models.taxation import (
     TaxCalculationRun,
     TaxEngagement,
@@ -168,8 +169,8 @@ class TaxReviewAgent:
         require_permission(principal, "tax:approve")
 
         draft = await session.get(TaxReturnDraft, draft_id)
-        if not draft:
-            raise ValueError(f"TaxReturnDraft {draft_id} not found.")
+        if not draft or draft.firm_id != principal.firm_id:
+            raise NotFoundError(f"TaxReturnDraft {draft_id} not found.")
 
         engagement = await session.get(TaxEngagement, draft.engagement_id)
         if not engagement:
@@ -245,8 +246,8 @@ class TaxReviewAgent:
         require_permission(principal, "tax:manage")
 
         draft = await session.get(TaxReturnDraft, draft_id)
-        if not draft:
-            raise ValueError(f"TaxReturnDraft {draft_id} not found.")
+        if not draft or draft.firm_id != principal.firm_id:
+            raise NotFoundError(f"TaxReturnDraft {draft_id} not found.")
 
         engagement = await session.get(TaxEngagement, draft.engagement_id)
         if not engagement:

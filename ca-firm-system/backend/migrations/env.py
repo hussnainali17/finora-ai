@@ -34,8 +34,25 @@ def run_migrations_offline() -> None:
         context.run_migrations()
 
 
+# Tables created by a migration here but owned (and queried with raw SQL) by the separate
+# ``workers`` service, so they have no ORM model in this application.
+WORKER_OWNED_TABLES = frozenset({"worker_jobs"})
+
+
+def _include_object(obj: object, name: str | None, type_: str, reflected: bool, compare_to: object) -> bool:
+    if type_ == "table" and name in WORKER_OWNED_TABLES:
+        return False
+    table = getattr(obj, "table", None)
+    return not (type_ == "index" and table is not None and table.name in WORKER_OWNED_TABLES)
+
+
 def _run(connection: Connection) -> None:
-    context.configure(connection=connection, target_metadata=target_metadata, compare_type=True)
+    context.configure(
+        connection=connection,
+        target_metadata=target_metadata,
+        compare_type=True,
+        include_object=_include_object,
+    )
     with context.begin_transaction():
         context.run_migrations()
 

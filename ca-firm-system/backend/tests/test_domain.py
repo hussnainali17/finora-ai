@@ -351,7 +351,7 @@ async def test_no_ledger_or_bookkeeping_tables_exist(db: AsyncSession) -> None:
             await db.execute(text("SELECT tablename FROM pg_tables WHERE schemaname = 'public'"))
         ).all()
     }
-    assert tables == {
+    foundation = {
         "documents",
         "outbox_events",
         "firms",
@@ -376,6 +376,7 @@ async def test_no_ledger_or_bookkeeping_tables_exist(db: AsyncSession) -> None:
         "llm_call_logs",
         "alembic_version",
     }
+    assert foundation <= tables  # the platform foundation is intact (modules add their own)
     assert not any(w in t for t in tables for w in ("ledger", "journal", "posting", "transaction"))
 
 

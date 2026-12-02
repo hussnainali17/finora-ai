@@ -14,7 +14,6 @@ import logging
 import uuid
 from typing import Any
 
-from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import END, START, StateGraph
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -173,5 +172,6 @@ def create_ca_review_workflow(
     workflow.add_edge("handle_approval", "synthesize")
     workflow.add_edge("synthesize", END)
 
-    memory_checkpointer = MemorySaver()
-    return workflow.compile(checkpointer=memory_checkpointer)
+    # No checkpointer: the graph is rebuilt per chat message and handed its complete state; the
+    # conversation itself is persisted by the service layer, so an in-memory saver kept nothing.
+    return workflow.compile()
